@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
+
 from app.controladores import TelemetriaController, AlertaController, UsuarioController, DispositivoController
 from app.core.database import init_db
 from app.core.handler_errores import manejar_excepcion_no_controlada
@@ -50,3 +52,8 @@ def inicio():
         "mensaje" : "Servidor Monitoreo IoT",
         "documentacion" : "/docs"
     }
+
+
+Instrumentator().instrument(app).expose(
+    app, endpoint="/metrics", include_in_schema=False
+)
