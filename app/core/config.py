@@ -42,6 +42,23 @@ class HmacSettings(BaseSettings):
         return valor
 
 
+class JiraSettings(BaseSettings):
+    dominio: str = Field(validation_alias="JIRA_DOMAIN")
+    email: str = Field(validation_alias="JIRA_EMAIL")
+    clave: str = Field(validation_alias="JIRA_KEY")
+    proyecto: str = Field(default="SOP", validation_alias="JIRA_PROYECTO")
+    tipo_issue: str = Field(default="10036", validation_alias="JIRA_TIPO_ISSUE")
+    cooldown_minutos: int = Field(default=15, validation_alias="JIRA_COOLDOWN_MINUTOS")
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("dominio")
+    @classmethod
+    def normalizar_dominio(cls, valor: str) -> str:
+        return valor.rstrip("/")
+
+
 settings = Settings()
 jwt_settings = JwtSettings()
 configuracion_hmac = HmacSettings()
+jira_settings = JiraSettings()

@@ -7,6 +7,9 @@ os.environ.setdefault("DB_PORT", "5432")
 os.environ.setdefault("DB_NAME", "db_senavi_test")
 os.environ.setdefault("JWT_SECRET", "test_jwt_secret_0123456789abcdef0123456789abcdef")
 os.environ.setdefault("SENAVI_HMAC_SECRET", "test_hmac_secret_0123456789abcdef0123456789abcdef")
+os.environ.setdefault("JIRA_DOMAIN", "https://test.atlassian.net")
+os.environ.setdefault("JIRA_EMAIL", "test@test.com")
+os.environ.setdefault("JIRA_KEY", "test_jira_key")
 
 import psycopg2
 import pytest
