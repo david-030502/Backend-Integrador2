@@ -22,6 +22,7 @@ def _firmar(payload):
     mensaje = "|".join(
         (
             payload["device_id"],
+            str(payload["batch_id"]),
             str(payload["nonce"]),
             str(temperatura["t"]),
             str(int(temperatura["v"] * 10)),

@@ -26,6 +26,7 @@ def construir_mensaje_canonico(payload: TelemetriaLoteEntradaDTO) -> str:
     return "|".join(
         (
             payload.device_id,
+            str(payload.batch_id),
             str(payload.nonce),
             str(temperatura.t),
             str(int(temperatura.v * 10)),

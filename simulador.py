@@ -145,6 +145,7 @@ def simular_telemetria():
             firma_canonica = "|".join(
                 (
                     payload["device_id"],
+                    str(payload["batch_id"]),
                     str(payload["nonce"]),
                     str(timestamp_actual),
                     str(int(temperatura * 10)),
