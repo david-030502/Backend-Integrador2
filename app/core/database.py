@@ -43,6 +43,7 @@ def init_db():
     import app.entidades.Dispositivo  # noqa: F401
     import app.entidades.Solicitud  # noqa: F401
     import app.entidades.Telemetria  # noqa: F401
+    import app.entidades.TipoSolicitud  # noqa: F401
     import app.entidades.Usuario  # noqa: F401
 
     Base.metadata.create_all(bind=engine)

@@ -48,6 +48,7 @@ class JiraSettings(BaseSettings):
     clave: str = Field(validation_alias="JIRA_KEY")
     proyecto: str = Field(default="SOP", validation_alias="JIRA_PROYECTO")
     tipo_issue: str = Field(default="10036", validation_alias="JIRA_TIPO_ISSUE")
+    tipo_issue_solicitud: str = Field(default="10034", validation_alias="JIRA_TIPO_ISSUE_SOLICITUD")
     prioridad: str = Field(default="High", validation_alias="JIRA_PRIORIDAD")
     cooldown_minutos: int = Field(default=15, validation_alias="JIRA_COOLDOWN_MINUTOS")
 

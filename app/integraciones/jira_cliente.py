@@ -26,11 +26,11 @@ class ClienteJira:
             "Content-Type": "application/json",
         }
 
-    def crear_issue(self, resumen: str, descripcion: str) -> str:
+    def crear_issue(self, resumen: str, descripcion: str, tipo_issue: str | None = None) -> str:
         carga = {
             "fields": {
                 "project": {"key": jira_settings.proyecto},
-                "issuetype": {"id": jira_settings.tipo_issue},
+                "issuetype": {"id": tipo_issue or jira_settings.tipo_issue},
                 "summary": resumen,
                 "description": _texto_a_adf(descripcion),
                 "priority": {"name": jira_settings.prioridad},
