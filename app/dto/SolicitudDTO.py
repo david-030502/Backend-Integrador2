@@ -1,12 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class SolicitudCrearDTO(BaseModel):
-    tipo: str = Field(..., max_length=60)
-    detalle: Optional[str] = Field(default=None, max_length=2000)
+from pydantic import BaseModel, ConfigDict
 
 
 class SolicitudRespuestaDTO(BaseModel):

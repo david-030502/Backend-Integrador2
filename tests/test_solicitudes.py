@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.dto.SolicitudDTO import SolicitudCrearDTO, SolicitudRespuestaDTO
+from app.dto.SolicitudDTO import SolicitudRespuestaDTO
 from app.dto.UsuarioDTO import UsuarioCrearDTO
 from app.entidades.Solicitud import Solicitud
 from app.entidades.TipoSolicitud import TipoSolicitud
@@ -82,6 +82,20 @@ def token_admin(cliente):
     return respuesta.json()["access_token"]
 
 
+def _post_solicitud(cliente, token, tipo, detalle="", archivos=None):
+    data = {"tipo": tipo, "detalle": detalle}
+    files = []
+    for nombre, contenido, tipo_contenido in (archivos or []):
+        files.append(("archivos", (nombre, contenido, tipo_contenido)))
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return cliente.post(
+        "/api/solicitudes/",
+        data=data,
+        files=files or None,
+        headers=headers,
+    )
+
+
 def test_catalogo_referencia_sembrado(cliente):
     tipos = TipoSolicitudRepositorio().listar()
     por_nombre = {tipo.nombre: tipo.canal for tipo in tipos}
@@ -124,16 +138,24 @@ def test_crear_solicitud_crea_issue_y_guarda(cliente, monkeypatch):
         llamadas.append((resumen, descripcion, tipo_issue))
         return "SOP-100"
 
+    def adjuntar_fake(self, clave, nombre, contenido, tipo_contenido):
+        pass
+
     monkeypatch.setattr(
         "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
     )
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.adjuntar_archivo", adjuntar_fake
+    )
 
     servicio = SolicitudService()
-    datos = SolicitudCrearDTO(tipo="Baja de acceso", detalle="Desactivar acceso")
-    solicitud = servicio.crear_solicitud(datos, _usuario_autenticado(operador))
+    solicitud = servicio.crear_solicitud(
+        "Baja de acceso", "Desactivar acceso", _usuario_autenticado(operador)
+    )
 
     assert solicitud.clave_jira == "SOP-100"
     assert solicitud.id_usuario == operador.id_usuario
+    assert solicitud.detalle == "Desactivar acceso"
 
     resumen, descripcion, tipo_issue = llamadas[0]
     assert resumen == "[Solicitud] Baja de acceso"
@@ -144,23 +166,48 @@ def test_crear_solicitud_crea_issue_y_guarda(cliente, monkeypatch):
 
 def test_crear_solicitud_tipo_autogestionable_lanza_error(cliente):
     servicio = SolicitudService()
-    datos = SolicitudCrearDTO(tipo="Exportación de reporte de viajes")
     usuario = {"id_usuario": "1", "nombre": "X", "email": "x@test.com"}
 
     with pytest.raises(ValueError):
-        servicio.crear_solicitud(datos, usuario)
+        servicio.crear_solicitud("Exportación de reporte de viajes", "", usuario)
 
 
 def test_crear_solicitud_tipo_inexistente_lanza_error(cliente):
     servicio = SolicitudService()
-    datos = SolicitudCrearDTO(tipo="Tipo que no existe")
     usuario = {"id_usuario": "1", "nombre": "X", "email": "x@test.com"}
 
     with pytest.raises(ValueError):
-        servicio.crear_solicitud(datos, usuario)
+        servicio.crear_solicitud("Tipo que no existe", "", usuario)
 
 
-def test_crear_solicitud_endpoint_devuelve_201(cliente, token_operador, monkeypatch):
+def test_crear_solicitud_adjunta_archivos(cliente, monkeypatch):
+    operador = _crear_operador()
+    adjuntos = []
+
+    def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
+        return "SOP-100"
+
+    def adjuntar_fake(self, clave, nombre, contenido, tipo_contenido):
+        adjuntos.append((clave, nombre, tipo_contenido))
+
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
+    )
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.adjuntar_archivo", adjuntar_fake
+    )
+
+    servicio = SolicitudService()
+    archivos = [("evidencia.png", b"contenido", "image/png")]
+    solicitud = servicio.crear_solicitud(
+        "Baja de acceso", "Detalle", _usuario_autenticado(operador), archivos
+    )
+
+    assert solicitud.clave_jira == "SOP-100"
+    assert adjuntos == [("SOP-100", "evidencia.png", "image/png")]
+
+
+def test_crear_solicitud_formato_no_permitido(cliente, monkeypatch):
     def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
         return "SOP-100"
 
@@ -168,10 +215,46 @@ def test_crear_solicitud_endpoint_devuelve_201(cliente, token_operador, monkeypa
         "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
     )
 
-    respuesta = cliente.post(
-        "/api/solicitudes/",
-        json={"tipo": "Baja de acceso", "detalle": "Desactivar acceso"},
-        headers={"Authorization": f"Bearer {token_operador}"},
+    servicio = SolicitudService()
+    usuario = {"id_usuario": "1", "nombre": "X", "email": "x@test.com"}
+    archivos = [("malicioso.exe", b"contenido", "application/octet-stream")]
+
+    with pytest.raises(ValueError):
+        servicio.crear_solicitud("Baja de acceso", "", usuario, archivos)
+
+
+def test_crear_solicitud_mas_de_5_archivos(cliente, monkeypatch):
+    def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
+        return "SOP-100"
+
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
+    )
+
+    servicio = SolicitudService()
+    usuario = {"id_usuario": "1", "nombre": "X", "email": "x@test.com"}
+    archivos = [(f"a{i}.png", b"x", "image/png") for i in range(6)]
+
+    with pytest.raises(ValueError):
+        servicio.crear_solicitud("Baja de acceso", "", usuario, archivos)
+
+
+def test_crear_solicitud_endpoint_devuelve_201(cliente, token_operador, monkeypatch):
+    def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
+        return "SOP-100"
+
+    def adjuntar_fake(self, clave, nombre, contenido, tipo_contenido):
+        pass
+
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
+    )
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.adjuntar_archivo", adjuntar_fake
+    )
+
+    respuesta = _post_solicitud(
+        cliente, token_operador, "Baja de acceso", "Desactivar acceso"
     )
 
     assert respuesta.status_code == 201
@@ -181,12 +264,36 @@ def test_crear_solicitud_endpoint_devuelve_201(cliente, token_operador, monkeypa
     assert cuerpo["estado"] == "pendiente"
 
 
-def test_crear_solicitud_endpoint_tipo_autogestionable_400(cliente, token_operador):
-    respuesta = cliente.post(
-        "/api/solicitudes/",
-        json={"tipo": "Exportación de reporte de viajes"},
-        headers={"Authorization": f"Bearer {token_operador}"},
+def test_crear_solicitud_endpoint_adjunta_archivo(cliente, token_operador, monkeypatch):
+    adjuntos = []
+
+    def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
+        return "SOP-100"
+
+    def adjuntar_fake(self, clave, nombre, contenido, tipo_contenido):
+        adjuntos.append(nombre)
+
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
     )
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.adjuntar_archivo", adjuntar_fake
+    )
+
+    respuesta = _post_solicitud(
+        cliente,
+        token_operador,
+        "Baja de acceso",
+        "Detalle",
+        archivos=[("evidencia.png", b"contenido", "image/png")],
+    )
+
+    assert respuesta.status_code == 201
+    assert adjuntos == ["evidencia.png"]
+
+
+def test_crear_solicitud_endpoint_tipo_autogestionable_400(cliente, token_operador):
+    respuesta = _post_solicitud(cliente, token_operador, "Exportación de reporte de viajes")
 
     assert respuesta.status_code == 400
 
@@ -199,11 +306,7 @@ def test_crear_solicitud_endpoint_jira_falla_502(cliente, token_operador, monkey
         "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
     )
 
-    respuesta = cliente.post(
-        "/api/solicitudes/",
-        json={"tipo": "Baja de acceso", "detalle": "x"},
-        headers={"Authorization": f"Bearer {token_operador}"},
-    )
+    respuesta = _post_solicitud(cliente, token_operador, "Baja de acceso", "x")
 
     assert respuesta.status_code == 502
 
@@ -211,7 +314,7 @@ def test_crear_solicitud_endpoint_jira_falla_502(cliente, token_operador, monkey
 def test_crear_solicitud_sin_token_401(cliente):
     respuesta = cliente.post(
         "/api/solicitudes/",
-        json={"tipo": "Baja de acceso"},
+        data={"tipo": "Baja de acceso"},
     )
 
     assert respuesta.status_code == 401

@@ -1,10 +1,10 @@
 from typing import List
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.core.auth import obtener_usuario_actual
-from app.dto.SolicitudDTO import SolicitudCrearDTO, SolicitudRespuestaDTO
+from app.dto.SolicitudDTO import SolicitudRespuestaDTO
 from app.dto.TipoSolicitudDTO import TipoSolicitudRespuestaDTO
 from app.servicios.SolicitudService import SolicitudService
 
@@ -18,11 +18,18 @@ servicio = SolicitudService()
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una solicitud de intervención",
 )
-def crear_solicitud(
-    datos: SolicitudCrearDTO, usuario: dict = Depends(obtener_usuario_actual)
+async def crear_solicitud(
+    tipo: str = Form(..., max_length=60),
+    detalle: str = Form(default="", max_length=2000),
+    archivos: list[UploadFile] | None = File(default=None),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
+    adjuntos = [
+        (archivo.filename, await archivo.read(), archivo.content_type)
+        for archivo in (archivos or [])
+    ]
     try:
-        return servicio.crear_solicitud(datos, usuario)
+        return servicio.crear_solicitud(tipo, detalle, usuario, adjuntos)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

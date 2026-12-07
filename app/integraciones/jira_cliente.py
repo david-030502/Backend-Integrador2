@@ -40,3 +40,22 @@ class ClienteJira:
             respuesta = cliente.post(f"{self._base_url}/issue", json=carga)
             respuesta.raise_for_status()
             return respuesta.json()["key"]
+
+    def adjuntar_archivo(
+        self,
+        clave_issue: str,
+        nombre_archivo: str,
+        contenido: bytes,
+        tipo_contenido: str,
+    ) -> None:
+        encabezados = {
+            "Authorization": self._encabezados["Authorization"],
+            "Accept": "application/json",
+            "X-Atlassian-Token": "no-check",
+        }
+        with httpx.Client(headers=encabezados, timeout=30.0) as cliente:
+            respuesta = cliente.post(
+                f"{self._base_url}/issue/{clave_issue}/attachments",
+                files={"file": (nombre_archivo, contenido, tipo_contenido)},
+            )
+            respuesta.raise_for_status()
