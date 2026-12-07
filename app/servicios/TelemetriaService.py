@@ -125,11 +125,13 @@ class TelemetriaService:
         return self.telemetria_repositorio.obtener_ultima_lectura_byunidad(id_dispositivo)
 
     def obtener_perdidas_gps(self, id_dispositivo, desde=None, hasta=None):
+        self._validar_rango(desde, hasta)
         return self.telemetria_repositorio.obtener_perdidas_gps(
             id_dispositivo, desde, hasta
         )
 
     def exportar_csv(self, id_dispositivo, desde=None, hasta=None):
+        self._validar_rango(desde, hasta)
         lecturas = self.telemetria_repositorio.obtener_lecturas_byunidad_rango(
             id_dispositivo, desde, hasta
         )
@@ -150,3 +152,7 @@ class TelemetriaService:
                 ]
             )
         return salida.getvalue()
+
+    def _validar_rango(self, desde, hasta):
+        if desde is not None and hasta is not None and desde > hasta:
+            raise ValueError("La fecha final no puede ser anterior a la inicial")

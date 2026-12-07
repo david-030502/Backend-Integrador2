@@ -175,3 +175,14 @@ def test_perdidas_gps_devuelve_solo_sin_coordenadas(cliente, token_admin):
     assert respuesta.status_code == 200
     perdidas = respuesta.json()
     assert len(perdidas) == 2
+
+
+def test_exportar_csv_rango_invalido_400(cliente, token_admin):
+    dispositivo = _crear_dispositivo()
+    respuesta = cliente.get(
+        f"/api/telemetria/dispositivo/{dispositivo.id_dispositivo}/exportar",
+        params={"desde": "2026-12-10T00:00:00", "hasta": "2026-12-01T00:00:00"},
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+
+    assert respuesta.status_code == 400

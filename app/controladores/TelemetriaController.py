@@ -24,17 +24,26 @@ def recibir_telemetria(datos: TelemetriaLoteEntradaDTO):
     try:
         firma_valida = verificar_firma(datos)
     except ValueError as error:
+        print(f"[telemetria] 401 falta_lectura device={datos.device_id}: {error}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(error),
         ) from error
 
     if not firma_valida:
+        print(
+            f"[telemetria] 401 firma_invalida device={datos.device_id} "
+            f"nonce={datos.nonce} signature={datos.signature}"
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="signature invalida",
         )
     if not reservar_nonce(datos):
+        print(
+            f"[telemetria] 401 nonce_repetido device={datos.device_id} "
+            f"nonce={datos.nonce}"
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="nonce repetido (posible replay)",
@@ -73,7 +82,13 @@ def exportar_telemetria_csv(
     hasta: datetime | None = None,
     _: dict = Depends(obtener_usuario_actual),
 ):
-    contenido = servicio.exportar_csv(id_dispositivo, desde, hasta)
+    try:
+        contenido = servicio.exportar_csv(id_dispositivo, desde, hasta)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        )
     return Response(
         content=contenido,
         media_type="text/csv",
@@ -93,7 +108,13 @@ def obtener_perdidas_gps(
     hasta: datetime | None = None,
     _: dict = Depends(obtener_usuario_actual),
 ):
-    return servicio.obtener_perdidas_gps(id_dispositivo, desde, hasta)
+    try:
+        return servicio.obtener_perdidas_gps(id_dispositivo, desde, hasta)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        )
 
 @router.get(
     "/dispositivo/{id_dispositivo}",
