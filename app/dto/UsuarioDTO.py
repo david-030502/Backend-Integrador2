@@ -33,3 +33,7 @@ class LoginRespuestaDTO(BaseModel):
     email:str
     rol:str
 
+class CambioContrasenaDTO(BaseModel):
+    contrasena_actual:str = Field(..., min_length=1)
+    contrasena_nueva:str = Field(..., min_length=8, max_length=30)
+

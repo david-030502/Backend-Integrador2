@@ -90,3 +90,44 @@ def test_operador_no_puede_registrar(cliente, token_admin):
         headers={"Authorization": f"Bearer {token_operador}"},
     )
     assert respuesta.status_code == 403
+
+
+def test_cambiar_contrasena_exitoso(cliente, token_admin):
+    respuesta = cliente.post(
+        "/api/usuarios/cambiar-contrasena",
+        json={"contrasena_actual": "Password123", "contrasena_nueva": "NuevaClave123"},
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+    assert respuesta.status_code == 200
+
+    login = cliente.post(
+        "/api/usuarios/login",
+        json={"email": ADMIN["email"], "contrasena": "NuevaClave123"},
+    )
+    assert login.status_code == 200
+
+
+def test_cambiar_contrasena_actual_incorrecta(cliente, token_admin):
+    respuesta = cliente.post(
+        "/api/usuarios/cambiar-contrasena",
+        json={"contrasena_actual": "Incorrecta123", "contrasena_nueva": "NuevaClave123"},
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+    assert respuesta.status_code == 400
+
+
+def test_cambiar_contrasena_nueva_invalida(cliente, token_admin):
+    respuesta = cliente.post(
+        "/api/usuarios/cambiar-contrasena",
+        json={"contrasena_actual": "Password123", "contrasena_nueva": "12345678"},
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+    assert respuesta.status_code == 400
+
+
+def test_cambiar_contrasena_sin_token(cliente):
+    respuesta = cliente.post(
+        "/api/usuarios/cambiar-contrasena",
+        json={"contrasena_actual": "Password123", "contrasena_nueva": "NuevaClave123"},
+    )
+    assert respuesta.status_code == 401

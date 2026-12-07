@@ -35,6 +35,12 @@ class SolicitudService:
         )
         return self.repositorio.guardar(solicitud)
 
+    def listar_solicitudes(self):
+        return self.repositorio.listar()
+
+    def listar_tipos(self):
+        return self.repositorio_tipos.listar()
+
     def _armar_descripcion(self, datos: SolicitudCrearDTO, usuario: dict) -> str:
         detalle = datos.detalle or "Sin detalle adicional"
         return (

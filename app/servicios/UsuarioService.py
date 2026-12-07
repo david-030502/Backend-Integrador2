@@ -122,3 +122,27 @@ class UsuarioService:
             "rol":usuario.rol,
         }
 
+    def cambiar_contrasena(self, id_usuario, contrasena_actual, contrasena_nueva):
+        usuario = self.repositorio.obtener_byid(id_usuario)
+        if not usuario:
+            raise ValueError("Usuario no encontrado")
+
+        try:
+            contrasena_valida = password_hash.verify(
+                contrasena_actual, usuario.contrasena
+            )
+        except PwdlibError:
+            contrasena_valida = False
+        if not contrasena_valida:
+            raise ValueError("La contraseña actual es incorrecta")
+
+        if not any(c.isalpha() for c in contrasena_nueva) or not any(
+            c.isdigit() for c in contrasena_nueva
+        ):
+            raise ValueError("La contraseña debe tener letras y numeros")
+
+        self.repositorio.actualizar_contrasena(
+            id_usuario,
+            password_hash.hash(contrasena_nueva),
+        )
+

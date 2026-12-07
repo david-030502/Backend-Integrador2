@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from app.controladores import TelemetriaController, AlertaController, UsuarioController, DispositivoController, ReporteController
+from app.controladores import TelemetriaController, AlertaController, UsuarioController, DispositivoController, ReporteController, SolicitudController
 from app.core.database import init_db
 from app.core.handler_errores import manejar_excepcion_no_controlada
 
@@ -44,6 +44,7 @@ app.include_router(AlertaController.router, prefix="/api" )
 app.include_router(UsuarioController.router, prefix="/api")
 app.include_router(DispositivoController.router, prefix="/api")
 app.include_router(ReporteController.router, prefix="/api")
+app.include_router(SolicitudController.router, prefix="/api")
 
 app.add_exception_handler(Exception, manejar_excepcion_no_controlada)
 

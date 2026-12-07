@@ -6,6 +6,7 @@ from app.dto.UsuarioDTO import (
     LoginDTO,
     LoginRespuestaDTO,
     UsuarioActualizarDTO,
+    CambioContrasenaDTO,
 )
 from app.servicios.UsuarioService import UsuarioService
 from app.core.seguridad import crear_token_acceso
@@ -148,3 +149,24 @@ def listar_usuarios(usuario_actual: dict = Depends(obtener_usuario_actual)):
             detail="No se ha podido listar los usuarios"
         )
     return usuarios
+
+@router.post(
+    "/cambiar-contrasena",
+    summary="Cambiar la contraseña del usuario autenticado",
+)
+def cambiar_contrasena(
+    datos: CambioContrasenaDTO,
+    usuario_actual: dict = Depends(obtener_usuario_actual),
+):
+    try:
+        servicio.cambiar_contrasena(
+            int(usuario_actual["id_usuario"]),
+            datos.contrasena_actual,
+            datos.contrasena_nueva,
+        )
+        return {"mensaje": "Contraseña actualizada correctamente"}
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        )

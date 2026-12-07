@@ -1,3 +1,6 @@
+import csv
+import io
+
 from app.dto.TelemetriaDTO import TelemetriaLoteEntradaDTO
 from app.entidades.Telemetria import Telemetria
 from app.repositorios.TelemetriaRepositorio import TelemetriaRepositorio
@@ -120,3 +123,30 @@ class TelemetriaService:
 
     def obtener_ultima_lectura_byunidad(self, id_dispositivo):
         return self.telemetria_repositorio.obtener_ultima_lectura_byunidad(id_dispositivo)
+
+    def obtener_perdidas_gps(self, id_dispositivo, desde=None, hasta=None):
+        return self.telemetria_repositorio.obtener_perdidas_gps(
+            id_dispositivo, desde, hasta
+        )
+
+    def exportar_csv(self, id_dispositivo, desde=None, hasta=None):
+        lecturas = self.telemetria_repositorio.obtener_lecturas_byunidad_rango(
+            id_dispositivo, desde, hasta
+        )
+        salida = io.StringIO()
+        escritor = csv.writer(salida)
+        escritor.writerow(
+            ["fecha_hora", "temperatura", "humedad", "gases", "latitud", "longitud"]
+        )
+        for lectura in lecturas:
+            escritor.writerow(
+                [
+                    lectura.fecha_hora.isoformat(),
+                    lectura.temperatura,
+                    lectura.humedad,
+                    lectura.gases,
+                    lectura.latitud,
+                    lectura.longitud,
+                ]
+            )
+        return salida.getvalue()

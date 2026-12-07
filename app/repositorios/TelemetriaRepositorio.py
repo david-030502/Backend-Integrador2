@@ -42,3 +42,30 @@ class TelemetriaRepositorio:
                 .limit(1)
             )
             return resultado.scalar_one_or_none()
+
+    def obtener_lecturas_byunidad_rango(self, id_dispositivo, desde=None, hasta=None):
+        with obtener_sesion() as sesion:
+            consulta = select(Telemetria).where(
+                Telemetria.id_dispositivo == id_dispositivo
+            )
+            if desde is not None:
+                consulta = consulta.where(Telemetria.fecha_hora >= desde)
+            if hasta is not None:
+                consulta = consulta.where(Telemetria.fecha_hora <= hasta)
+            consulta = consulta.order_by(Telemetria.fecha_hora.asc())
+            resultado = sesion.execute(consulta)
+            return resultado.scalars().all()
+
+    def obtener_perdidas_gps(self, id_dispositivo, desde=None, hasta=None):
+        with obtener_sesion() as sesion:
+            consulta = select(Telemetria).where(
+                Telemetria.id_dispositivo == id_dispositivo,
+                (Telemetria.latitud.is_(None)) | (Telemetria.longitud.is_(None)),
+            )
+            if desde is not None:
+                consulta = consulta.where(Telemetria.fecha_hora >= desde)
+            if hasta is not None:
+                consulta = consulta.where(Telemetria.fecha_hora <= hasta)
+            consulta = consulta.order_by(Telemetria.fecha_hora.asc())
+            resultado = sesion.execute(consulta)
+            return resultado.scalars().all()

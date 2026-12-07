@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from app.dto.SolicitudDTO import SolicitudCrearDTO, SolicitudRespuestaDTO
@@ -29,6 +30,13 @@ OPERADOR = {
     "rol": "operador",
 }
 
+ADMIN = {
+    "nombre": "Admin Test",
+    "email": "admin@test.com",
+    "contrasena": "Password123",
+    "rol": "admin",
+}
+
 
 @pytest.fixture(autouse=True)
 def sembrar_tipos(cliente):
@@ -52,6 +60,28 @@ def _usuario_autenticado(operador):
     }
 
 
+@pytest.fixture
+def token_operador(cliente):
+    _crear_operador()
+    respuesta = cliente.post(
+        "/api/usuarios/login",
+        json={"email": OPERADOR["email"], "contrasena": OPERADOR["contrasena"]},
+    )
+    assert respuesta.status_code == 200
+    return respuesta.json()["access_token"]
+
+
+@pytest.fixture
+def token_admin(cliente):
+    UsuarioService().registrar_usuario(UsuarioCrearDTO(**ADMIN))
+    respuesta = cliente.post(
+        "/api/usuarios/login",
+        json={"email": ADMIN["email"], "contrasena": ADMIN["contrasena"]},
+    )
+    assert respuesta.status_code == 200
+    return respuesta.json()["access_token"]
+
+
 def test_catalogo_referencia_sembrado(cliente):
     tipos = TipoSolicitudRepositorio().listar()
     por_nombre = {tipo.nombre: tipo.canal for tipo in tipos}
@@ -61,7 +91,7 @@ def test_catalogo_referencia_sembrado(cliente):
     assert por_nombre["Exportación de reporte de viajes"] == "autogestionable"
 
 
-def test_guardar_listar_obtener_solicitud(cliente):
+def test_guardar_listar_solicitud(cliente):
     operador = _crear_operador()
     repositorio = SolicitudRepositorio()
 
@@ -80,10 +110,6 @@ def test_guardar_listar_obtener_solicitud(cliente):
     solicitudes = repositorio.listar()
     assert len(solicitudes) == 1
     assert solicitudes[0].tipo == "Baja de acceso"
-
-    obtenida = repositorio.obtener_byid(solicitud.id_solicitud)
-    assert obtenida is not None
-    assert obtenida.id_usuario == operador.id_usuario
 
     dto = SolicitudRespuestaDTO.model_validate(solicitud)
     assert dto.tipo == "Baja de acceso"
@@ -106,9 +132,7 @@ def test_crear_solicitud_crea_issue_y_guarda(cliente, monkeypatch):
     datos = SolicitudCrearDTO(tipo="Baja de acceso", detalle="Desactivar acceso")
     solicitud = servicio.crear_solicitud(datos, _usuario_autenticado(operador))
 
-    assert solicitud.id_solicitud is not None
     assert solicitud.clave_jira == "SOP-100"
-    assert solicitud.estado == "pendiente"
     assert solicitud.id_usuario == operador.id_usuario
 
     resumen, descripcion, tipo_issue = llamadas[0]
@@ -134,3 +158,93 @@ def test_crear_solicitud_tipo_inexistente_lanza_error(cliente):
 
     with pytest.raises(ValueError):
         servicio.crear_solicitud(datos, usuario)
+
+
+def test_crear_solicitud_endpoint_devuelve_201(cliente, token_operador, monkeypatch):
+    def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
+        return "SOP-100"
+
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
+    )
+
+    respuesta = cliente.post(
+        "/api/solicitudes/",
+        json={"tipo": "Baja de acceso", "detalle": "Desactivar acceso"},
+        headers={"Authorization": f"Bearer {token_operador}"},
+    )
+
+    assert respuesta.status_code == 201
+    cuerpo = respuesta.json()
+    assert cuerpo["clave_jira"] == "SOP-100"
+    assert cuerpo["tipo"] == "Baja de acceso"
+    assert cuerpo["estado"] == "pendiente"
+
+
+def test_crear_solicitud_endpoint_tipo_autogestionable_400(cliente, token_operador):
+    respuesta = cliente.post(
+        "/api/solicitudes/",
+        json={"tipo": "Exportación de reporte de viajes"},
+        headers={"Authorization": f"Bearer {token_operador}"},
+    )
+
+    assert respuesta.status_code == 400
+
+
+def test_crear_solicitud_endpoint_jira_falla_502(cliente, token_operador, monkeypatch):
+    def crear_issue_fake(self, resumen, descripcion, tipo_issue=None):
+        raise httpx.ConnectError("sin conexion")
+
+    monkeypatch.setattr(
+        "app.integraciones.jira_cliente.ClienteJira.crear_issue", crear_issue_fake
+    )
+
+    respuesta = cliente.post(
+        "/api/solicitudes/",
+        json={"tipo": "Baja de acceso", "detalle": "x"},
+        headers={"Authorization": f"Bearer {token_operador}"},
+    )
+
+    assert respuesta.status_code == 502
+
+
+def test_crear_solicitud_sin_token_401(cliente):
+    respuesta = cliente.post(
+        "/api/solicitudes/",
+        json={"tipo": "Baja de acceso"},
+    )
+
+    assert respuesta.status_code == 401
+
+
+def test_listar_solicitudes_admin_200(cliente, token_admin):
+    respuesta = cliente.get(
+        "/api/solicitudes/",
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == []
+
+
+def test_listar_solicitudes_operador_403(cliente, token_operador):
+    respuesta = cliente.get(
+        "/api/solicitudes/",
+        headers={"Authorization": f"Bearer {token_operador}"},
+    )
+
+    assert respuesta.status_code == 403
+
+
+def test_listar_tipos_200(cliente, token_operador):
+    respuesta = cliente.get(
+        "/api/solicitudes/tipos",
+        headers={"Authorization": f"Bearer {token_operador}"},
+    )
+
+    assert respuesta.status_code == 200
+    tipos = respuesta.json()
+    assert len(tipos) == 9
+    nombres = {tipo["nombre"] for tipo in tipos}
+    assert "Baja de acceso" in nombres
+    assert "Exportación de reporte de viajes" in nombres

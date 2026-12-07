@@ -1,4 +1,7 @@
+from datetime import datetime
+
 from fastapi import APIRouter, status, HTTPException, Depends
+from fastapi.responses import Response
 from typing import List
 
 from app.dto.TelemetriaDTO import TelemetriaLoteEntradaDTO, TelemetriaRespuestaDTO
@@ -59,6 +62,38 @@ def consultar_telemetria(limite: int=10, _: dict = Depends(obtener_usuario_actua
         limite = 10
 
     return servicio.obtener_ultimas_lecturas(limite)
+
+@router.get(
+    "/dispositivo/{id_dispositivo}/exportar",
+    summary="Exportar la telemetría del dispositivo en CSV",
+)
+def exportar_telemetria_csv(
+    id_dispositivo: int,
+    desde: datetime | None = None,
+    hasta: datetime | None = None,
+    _: dict = Depends(obtener_usuario_actual),
+):
+    contenido = servicio.exportar_csv(id_dispositivo, desde, hasta)
+    return Response(
+        content=contenido,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="telemetria_{id_dispositivo}.csv"'
+        },
+    )
+
+@router.get(
+    "/dispositivo/{id_dispositivo}/perdidas-gps",
+    response_model=List[TelemetriaRespuestaDTO],
+    summary="Lecturas del dispositivo sin señal GPS",
+)
+def obtener_perdidas_gps(
+    id_dispositivo: int,
+    desde: datetime | None = None,
+    hasta: datetime | None = None,
+    _: dict = Depends(obtener_usuario_actual),
+):
+    return servicio.obtener_perdidas_gps(id_dispositivo, desde, hasta)
 
 @router.get(
     "/dispositivo/{id_dispositivo}",

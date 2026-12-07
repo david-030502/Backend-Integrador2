@@ -3,7 +3,15 @@ import hmac
 import secrets
 import time
 
+import pytest
+
 from app.core.config import configuracion_hmac
+from app.dto.UsuarioDTO import UsuarioCrearDTO
+from app.entidades.Dispositivo import Dispositivo
+from app.entidades.Telemetria import Telemetria
+from app.repositorios.DispositivoRepositorio import DispositivoRepositorio
+from app.repositorios.TelemetriaRepositorio import TelemetriaRepositorio
+from app.servicios.UsuarioService import UsuarioService
 
 
 def _firmar(payload):
@@ -95,3 +103,75 @@ def test_telemetria_con_alerta(cliente):
     respuesta = cliente.post("/api/telemetria/", json=payload)
     assert respuesta.status_code == 201
     assert respuesta.json()["alerta_generada"]["id_alerta"] is not None
+
+
+ADMIN = {
+    "nombre": "Admin Test",
+    "email": "admin@test.com",
+    "contrasena": "Password123",
+    "rol": "admin",
+}
+
+
+@pytest.fixture
+def token_admin(cliente):
+    UsuarioService().registrar_usuario(UsuarioCrearDTO(**ADMIN))
+    respuesta = cliente.post(
+        "/api/usuarios/login",
+        json={"email": ADMIN["email"], "contrasena": ADMIN["contrasena"]},
+    )
+    assert respuesta.status_code == 200
+    return respuesta.json()["access_token"]
+
+
+def _crear_dispositivo():
+    return DispositivoRepositorio().guardar(
+        Dispositivo(placa="ABC123", nombre_chofer="Chofer Test", estado="Activo")
+    )
+
+
+def _crear_lectura(id_dispositivo, latitud=None, longitud=None):
+    return TelemetriaRepositorio().guardar(
+        Telemetria(
+            temperatura=25.0,
+            humedad=60.0,
+            gases=100.0,
+            latitud=latitud,
+            longitud=longitud,
+            id_dispositivo=id_dispositivo,
+        )
+    )
+
+
+def test_exportar_csv_devuelve_datos(cliente, token_admin):
+    dispositivo = _crear_dispositivo()
+    _crear_lectura(dispositivo.id_dispositivo, latitud=-12.0, longitud=-77.0)
+    _crear_lectura(dispositivo.id_dispositivo, latitud=None, longitud=None)
+
+    respuesta = cliente.get(
+        f"/api/telemetria/dispositivo/{dispositivo.id_dispositivo}/exportar",
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"].startswith("text/csv")
+
+    lineas = respuesta.text.strip().splitlines()
+    assert lineas[0] == "fecha_hora,temperatura,humedad,gases,latitud,longitud"
+    assert len(lineas) == 3
+
+
+def test_perdidas_gps_devuelve_solo_sin_coordenadas(cliente, token_admin):
+    dispositivo = _crear_dispositivo()
+    _crear_lectura(dispositivo.id_dispositivo, latitud=-12.0, longitud=-77.0)
+    _crear_lectura(dispositivo.id_dispositivo, latitud=None, longitud=None)
+    _crear_lectura(dispositivo.id_dispositivo, latitud=None, longitud=-77.0)
+
+    respuesta = cliente.get(
+        f"/api/telemetria/dispositivo/{dispositivo.id_dispositivo}/perdidas-gps",
+        headers={"Authorization": f"Bearer {token_admin}"},
+    )
+
+    assert respuesta.status_code == 200
+    perdidas = respuesta.json()
+    assert len(perdidas) == 2
