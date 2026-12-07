@@ -41,6 +41,7 @@ def obtener_sesion():
 def init_db():
     import app.entidades.Alerta  # noqa: F401
     import app.entidades.Dispositivo  # noqa: F401
+    import app.entidades.Solicitud  # noqa: F401
     import app.entidades.Telemetria  # noqa: F401
     import app.entidades.Usuario  # noqa: F401
 
