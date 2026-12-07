@@ -33,6 +33,7 @@ class ClienteJira:
                 "issuetype": {"id": jira_settings.tipo_issue},
                 "summary": resumen,
                 "description": _texto_a_adf(descripcion),
+                "priority": {"name": jira_settings.prioridad},
             }
         }
         with httpx.Client(headers=self._encabezados, timeout=10.0) as cliente:
