@@ -12,14 +12,16 @@ _nonces_vistos: dict[tuple[str, int], float] = {}
 _bloqueo_nonces = threading.Lock()
 
 
-def _construir_mensaje_canonico(payload: TelemetriaLoteEntradaDTO) -> str:
+def construir_mensaje_canonico(payload: TelemetriaLoteEntradaDTO) -> str:
     lecturas = {lectura.sensor: lectura for lectura in payload.readings}
     try:
         temperatura = lecturas["dht22_temp"]
         humedad = lecturas["dht22_hum"]
         gases = lecturas["mq135_raw"]
     except KeyError as error:
-        raise ValueError(f"Falta lectura requerida para autenticar: {error.args[0]}") from error
+        raise ValueError(
+            f"Falta lectura requerida para autenticar: {error.args[0]}"
+        ) from error
 
     return "|".join(
         (
@@ -33,14 +35,19 @@ def _construir_mensaje_canonico(payload: TelemetriaLoteEntradaDTO) -> str:
     )
 
 
-def verificar_firma(payload: TelemetriaLoteEntradaDTO) -> bool:
-    mensaje = _construir_mensaje_canonico(payload).encode("utf-8")
-    esperado = hmac.new(
+def calcular_firma(payload: TelemetriaLoteEntradaDTO) -> tuple[str, str]:
+    mensaje = construir_mensaje_canonico(payload)
+    firma = hmac.new(
         configuracion_hmac.secret.encode("utf-8"),
-        mensaje,
+        mensaje.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
-    return hmac.compare_digest(esperado, payload.signature.lower())
+    return mensaje, firma
+
+
+def verificar_firma(payload: TelemetriaLoteEntradaDTO) -> bool:
+    _, firma_esperada = calcular_firma(payload)
+    return hmac.compare_digest(firma_esperada, payload.signature.lower())
 
 
 def reservar_nonce(payload: TelemetriaLoteEntradaDTO) -> bool:

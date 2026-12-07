@@ -8,7 +8,7 @@ from app.dto.TelemetriaDTO import TelemetriaLoteEntradaDTO, TelemetriaRespuestaD
 from app.servicios.TelemetriaService import TelemetriaService
 from app.servicios.DispositivoService import DispositivoService
 from app.core.auth import obtener_usuario_actual
-from app.core.telemetria_auth import reservar_nonce, verificar_firma
+from app.core.telemetria_auth import calcular_firma, reservar_nonce, verificar_firma
 
 router = APIRouter(prefix="/telemetria", tags = ["Telemetria"])
 servicio = TelemetriaService()
@@ -31,9 +31,13 @@ def recibir_telemetria(datos: TelemetriaLoteEntradaDTO):
         ) from error
 
     if not firma_valida:
+        mensaje_canonico, firma_esperada = calcular_firma(datos)
         print(
             f"[telemetria] 401 firma_invalida device={datos.device_id} "
-            f"nonce={datos.nonce} signature={datos.signature}"
+            f"nonce={datos.nonce}\n"
+            f"    mensaje_canonico={mensaje_canonico}\n"
+            f"    firma_recibida={datos.signature.lower()}\n"
+            f"    firma_esperada={firma_esperada}"
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
