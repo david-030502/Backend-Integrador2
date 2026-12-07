@@ -18,6 +18,7 @@ jobs:
             set -e
             cd /home/smashiv/Documents/senavi/Server/Backend-Integrador2
             git pull origin main
+            .venv/bin/pip install -r requirements.txt
             sudo systemctl restart senavi_backend
             sleep 3
             sudo systemctl is-active --quiet senavi_backend
